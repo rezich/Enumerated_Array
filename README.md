@@ -1,6 +1,8 @@
 Enumerated Array module
 =======================
 
+Requires Jai beta 0.3.001 or newer.
+
 A generic fixed-size array that can be indexed into with an `enum`.
 
 ```jai
@@ -18,7 +20,7 @@ number_of_falcons := bird_counts[Bird.FALCON];
 bird_counts[Bird.HAWK] += 1;
 ```
 For very verbose `enum` names, though, this can become unwieldy. To help with
-this, `Enumerated_Array`'s backing array is `#place`d "onto" a `using`'d anonymous
+this, `Enumerated_Array`'s backing array overlays a `using`'d anonymous
 `struct` containing members matching each `enum` name -- allowing you to access
 the array elements more concisely:
 ```jai
@@ -64,8 +66,7 @@ using values: struct {
     /* 6 */ NINE:  int;
     /* 7 */ union { SPECIAL, LAST: int; }
 }
-#place values;
-data: [8] int;
+#overlay (values) data: [8] int;
 ```
 
 A use-case for `Enumerated_Array` that many may find useful is for defining a constant “table” of constant data that is indexed into with an `enum`:

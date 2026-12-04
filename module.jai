@@ -15,7 +15,7 @@
 //      bird_counts[Bird.HAWK] += 1;
 //
 // For very verbose enum names, though, this can become unwieldy. To help with
-// this, Enumerated_Array's backing array is #placed "onto" a using'd anonymous
+// this, Enumerated_Array's backing array overlays a using'd anonymous
 // struct containing members matching each enum name -- allowing you to access
 // the array elements more concisely:
 //
@@ -62,8 +62,7 @@
     //         /* 6 */ NINE:  int;
     //         /* 7 */ union { SPECIAL, LAST: int; }
     //     }
-    //     #place values;
-    //     data: [8] int;
+    //     #overlay (values) data: [8] int;
 
     // Assignment inside of a for-loop
     for * stuff it.*                            = 1;
@@ -192,7 +191,7 @@ Enumerated_Array :: struct(
     //      data:  Fixed-size array of T, sized to fit all unique ENUM values.
     //   (values:) Anonymous struct containing T members and/or unions
     //             containing only T members -- one member corresponding with
-    //             each ENUM name. data is #placed "onto" this struct, providing
+    //             each ENUM name. data overlays this struct, providing
     //             an alternate way of accessing the same T values. The struct
     //             is also using'd, so you don't need to qualify access to it
     //             with "values."
@@ -278,7 +277,11 @@ Enumerated_Array :: struct(
                 for names if values[it_index] == value then array_add(*mapping_names, it);
                 array_add(*mappings, .{ value, mapping_names });
             }
-            quick_sort(mappings, (a,b) => a.value-b.value);
+            quick_sort(mappings, (a: Value_Mapping, b: Value_Mapping) -> int {
+                if a.value < b.value return -1;
+                if a.value > b.value return 1;
+                return 0;
+            });
             return mappings;
         }
         #if USE_INDEX_LOOKUP_TABLE then INDEX_MAPPINGS :: #run,stallable -> [] int {
@@ -294,22 +297,25 @@ Enumerated_Array :: struct(
 for_expansion :: (
     array: *Enumerated_Array,
     body:  Code,     // No remove
-    flags: For_Flags // .REVERSE, .POINTER
+    flags: For_Flags, // .REVERSE, .POINTER
+    iterators: Scope,
+    body_scope: Scope
 ) #expand {
     for <= cast(bool)(flags & .REVERSE) index: 0..array.count-1 {
         #if array.IS_CONTIGUOUS && array.INDEX_OFFSET == 0 then // Direct index
-            `it_index := cast(array.ENUM) index;
+            it_index := cast(array.ENUM) index;
         else #if array.IS_CONTIGUOUS then                       // Offset index
-            `it_index := cast(array.ENUM) (index + array.INDEX_OFFSET);
+            it_index := cast(array.ENUM) (index + array.INDEX_OFFSET);
         else                                                    // Lookup table
-            `it_index := cast(array.ENUM) array.VALUE_MAPPINGS[index].value;
+            it_index := cast(array.ENUM) array.VALUE_MAPPINGS[index].value;
 
-        `it := #ifx flags & .POINTER
+        it := #ifx flags & .POINTER
             then *array.data[index]
             else  array.data[index]
         ;
 
-        #insert(remove=#assert false "This for_expansion does not support remove.") body;
+        #scope_bind(iterators)(it, it_index);
+        #insert,scope(body_scope) (remove=#assert false "This for_expansion does not support remove.") body;
     }
 }
 
